@@ -425,11 +425,14 @@ programs:
     build_script: infer.build.sh
     inputs_generated: true
     args: ""
+  merlin_bench:
+    tool: merlin
+    build_script: merlin.build.sh
+    inputs_generated: true
+    ci_run: true
+    args: "server batch ${RUNNING_MACRO_BENCH_DIR}/benchmarks/merlin/commands.txt"
 
 disabled:
   lavyek:
     build_script: lavyek.build.sh
     reason: "source lives in a private repo (tarides/lavyek); never cloned by setup-monorepo.sh"
-  merlin:
-    build_script: merlin.build.sh
-    reason: "upstream race in the domains typer — see benchmarks/merlin/UPSTREAM_BUG.md"
