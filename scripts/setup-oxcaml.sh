@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Source patches that let the vendored tree compile with OxCaml as well as stock
 # OCaml. Each one is plain OCaml that behaves identically on stock OCaml, so they
-# are applied for every compiler. Called by setup-monorepo.sh ([35]-[45], [48]-[53], [55]-[62], [66], [69], [71]) and, for
+# are applied for every compiler. Called by setup-monorepo.sh ([35]-[45], [48]-[53], [55]-[62], [66], [69], [71], [73]) and, for
 # infer's own checkouts that vendor-javalib-sawja.sh resets on every build, by
 # vendor-javalib-sawja.sh ([46]-[47]). scripts/tests/oxcaml-repros.sh reproduces
 # each class of incompatibility on its own.
@@ -501,6 +501,153 @@ BATUNIX
     duniverse/bos/src/bos_setup.ml duniverse/bos/src/bos_setup.mli; do
     vendored "$(dirname "$f")" 71 "$f" && variant 71 "$f any" "$f" --any
   done
+
+  # oxcaml#7732 gave the channel, Bytes and Marshal functions more local
+  # parameters (73).
+  if vendored duniverse/menhir/pprint 73 pprint; then
+    replace 73 "pprint channel_output" duniverse/menhir/pprint/src/PPrintEngine.ml \
+      $'  method char = output_char channel\n  method substring = output_substring channel\n' \
+      $'  method char c = output_char channel c\n  method substring s i l = output_substring channel s i l\n'
+    replace 73 "pprint buffer_output" duniverse/menhir/pprint/src/PPrintEngine.ml \
+      $'  method substring = Buffer.add_substring buffer\n' $'  method substring s i l = Buffer.add_substring buffer s i l\n'
+  fi
+  if vendored duniverse/menhir/src 73 menhir; then
+    replace 73 "menhir Printer.Make output_substring" duniverse/menhir/src/printer.ml \
+      "    let output_substring = output_substring"$'\n' "    let output_substring c s i l = output_substring c s i l"$'\n'
+    replace 73 "menhir Printer.MakeBuffered output_substring" duniverse/menhir/src/printer.ml \
+      "    let output_substring = Buffer.add_substring"$'\n' "    let output_substring b s i l = Buffer.add_substring b s i l"$'\n'
+  fi
+  if vendored duniverse/biniou 73 biniou; then
+    replace 73 "biniou Bi_outbuf.flush_to_channel" duniverse/biniou/src/bi_outbuf.ml \
+      "flush_to_output (output_substring oc)" "flush_to_output (fun s i l -> output_substring oc s i l)"
+  fi
+  if vendored duniverse/sexplib 73 sexplib; then
+    after 73 "sexplib Quoted_string_buffer" duniverse/sexplib/src/lexer.mll $'        include Buffer\n' \
+      $'        let add_subbytes b s o l = add_subbytes b s o l\n'
+  fi
+  if vendored duniverse/ocaml-csv 73 csv; then
+    replace 73 "csv rstrip_substring" duniverse/ocaml-csv/src/csv.pp.ml \
+      "else Bytes.sub_string);" "else (fun b o l -> Bytes.sub_string b o l));"
+  fi
+  if vendored duniverse/devkit/ocamlnet_lite 73 devkit; then
+    local m NT=duniverse/devkit/ocamlnet_lite/netstring_tstring.ml
+    replace 73 "devkit Netstring_tstring kind sub" "$NT" \
+      $'  | String_kind -> Bytes.sub_string\n  | Bytes_kind -> Bytes.sub\n' \
+      $'  | String_kind -> (fun b o l -> Bytes.sub_string b o l)\n  | Bytes_kind -> (fun b o l -> Bytes.sub b o l)\n'
+    for m in text:Open_text bin:Open_binary; do
+      replace 73 "devkit Files.open_out_append_${m%:*}" duniverse/devkit/files.ml \
+        "let open_out_append_${m%:*} = open_out_gen [Open_wronly;Open_append;Open_creat;${m#*:}] 0o644" \
+        "let open_out_append_${m%:*} f = open_out_gen [Open_wronly;Open_append;Open_creat;${m#*:}] 0o644 f"
+    done
+    replace 73 "devkit bytes ops sub" "$NT" \
+      $'    sub = Bytes.sub;\n    substring = Bytes.sub_string;\n    subbytes = Bytes.sub;\n' \
+      $'    sub = (fun b o l -> Bytes.sub b o l);\n    substring = (fun b o l -> Bytes.sub_string b o l);\n    subbytes = (fun b o l -> Bytes.sub b o l);\n'
+  fi
+  if vendored duniverse/rocq/vernac 73 rocq; then
+    replace 73 "rocq Topfmt.with_output_to" duniverse/rocq/vernac/topfmt.ml \
+      "with_fp ch (output_substring ch)" "with_fp ch (fun s i l -> output_substring ch s i l)"
+  fi
+  if vendored vendor/camlpdf 73 camlpdf; then
+    for f in seek_out:p output_byte:b output_string:s; do
+      replace 73 "camlpdf output_of_channel ${f%:*}" vendor/camlpdf/pdfio.ml \
+        "   ${f%:*} = ${f%:*} ch;" "   ${f%:*} = (fun ${f#*:} -> ${f%:*} ch ${f#*:});"
+    done
+  fi
+  if vendored duniverse/devkit 73 devkit; then
+    replace 73 "devkit Nix output_process" duniverse/devkit/nix.ml \
+      "~write:(output_char cout)" "~write:(fun c -> output_char cout c)" all
+  fi
+  if vendored vendor/frama-c/src 73 frama-c; then
+    replace 73 "frama-c Channel.unsafe_really_input" vendor/frama-c/src/libraries/utils/channel.ml \
+      "    Stdlib.unsafe_really_input chan"$'\n' "    (fun b o l -> Stdlib.unsafe_really_input chan b o l)"$'\n'
+    replace 73 "frama-c Channel.output_value" vendor/frama-c/src/libraries/utils/channel.ml \
+      "    Stdlib.output_value chan"$'\n' "    (fun v -> Stdlib.output_value chan v)"$'\n'
+    replace 73 "frama-c Json.save_channel" vendor/frama-c/src/libraries/utils/json.mll \
+      "(dump (output_string out) v" "(dump (fun s -> output_string out s) v"
+  fi
+  if vendored duniverse/js_of_ocaml 73 js_of_ocaml; then
+    replace 73 "jsoo Pretty_print.to_out_channel" duniverse/js_of_ocaml/compiler/lib/pretty_print.ml \
+      "; output = output_substring ch" "; output = (fun s i l -> output_substring ch s i l)"
+  fi
+  if vendored duniverse/ocamlformat 73 ocamlformat; then
+    replace 73 "ocamlformat Format_ out_channel" duniverse/ocamlformat/vendor/ocamlformat_support/format_.ml \
+      "state.pp_out_string <- output_substring oc;" "state.pp_out_string <- (fun s i l -> output_substring oc s i l);"
+    replace 73 "ocamlformat Format_.make_synchronized_formatter" duniverse/ocamlformat/vendor/ocamlformat_support/format_.ml \
+      "let output' = Buffer.add_substring buf in" "let output' s i l = Buffer.add_substring buf s i l in"
+    replace 73 "ocamlformat Format_.synchronized_formatter_of_out_channel" duniverse/ocamlformat/vendor/ocamlformat_support/format_.ml \
+      "make_synchronized_formatter (output_substring oc)" "make_synchronized_formatter (fun s i l -> output_substring oc s i l)"
+    replace 73 "ocamlformat Format_.formatter_of_buffer" duniverse/ocamlformat/vendor/ocamlformat_support/format_.ml \
+      "make_formatter (Buffer.add_substring b) ignore" "make_formatter (fun s i l -> Buffer.add_substring b s i l) ignore"
+    replace 73 "ocamlformat Format_.formatter_of_out_channel" duniverse/ocamlformat/vendor/ocamlformat_support/format_.ml \
+      "make_formatter (output_substring oc)" "make_formatter (fun s i l -> output_substring oc s i l)"
+  fi
+  if vendored duniverse/xmlm 73 xmlm; then
+    xmlm_make_output duniverse/xmlm/src/xmlm.ml
+  fi
+  if vendored vendor/cpdf-source/cpdfxmlm.ml 73 "cpdf bundled xmlm"; then
+    xmlm_make_output vendor/cpdf-source/cpdfxmlm.ml
+  fi
+  if vendored "$B" 73 batteries; then
+    local w ints=$'\n'
+    for w in uint8 int8 {uint16,int16,int32,int64}_{ne,be,le}; do
+      ints+="let get_$w b i = get_$w b i"$'\n'"let set_$w b i v = set_$w b i v"$'\n'
+    done
+    after 73 "batteries Bytes" "$B/batBytes.ml" $'let blit_string a b c d e = blit_string a b c d e\n' \
+      $'let sub b o l = sub b o l\nlet sub_string b o l = sub_string b o l'"$ints"
+    after 73 "batteries Buffer" "$B/batBuffer.ml" $'let blit src srcoff dst dstoff len = blit src srcoff dst dstoff len\n' \
+      $'let add_substring b s o l = add_substring b s o l\nlet add_subbytes b s o l = add_subbytes b s o l\nlet add_substitute b f s = add_substitute b f s\n'
+    after 73 "batteries Marshal" "$B/batMarshal.ml" $'include Marshal\n' \
+      $'let to_buffer b o l v f = to_buffer b o l v f\nlet from_bytes b o = from_bytes b o\nlet from_string s o = from_string s o\nlet data_size b o = data_size b o\nlet total_size b o = total_size b o\n'
+    replace 73 "batteries String.Cap sub" "$B/batString.ml" \
+      "  let sub           = Bytes.sub" "  let sub s o l = Bytes.sub s o l"
+    # The .ml takes S from `include Digest`, whose channel argument is now local.
+    replace 73 "batteries Digest.S" "$B/batDigest.mli" \
+      "$(cat <<'DIGEST'
+##V>=5.2##module type S = sig
+##V>=5.2##  type t = string
+##V>=5.2##  val hash_length : int
+##V>=5.2##  val compare : t -> t -> int
+##V>=5.2##  val equal : t -> t -> bool
+##V>=5.2##  val string : string -> t
+##V>=5.2##  val bytes : bytes -> t
+##V>=5.2##  val substring : string -> int -> int -> t
+##V>=5.2##  val subbytes : bytes -> int -> int -> t
+##V>=5.2##  val channel : Stdlib.in_channel -> int -> t
+##V>=5.2##  val file : string -> t
+##V>=5.2##  val output : Stdlib.out_channel -> t -> unit
+##V>=5.2##  val input : Stdlib.in_channel -> t
+##V>=5.2##  val to_hex : t -> string
+##V>=5.2##  val of_hex : string -> t
+##V>=5.2##end
+DIGEST
+)" "##V>=5.2##module type S = Digest.S"
+  fi
+  if vendored duniverse/stdio/src 73 stdio; then
+    local io f
+    for io in in out; do
+      replace 73 "stdio ${io}_channel seek" "duniverse/stdio/src/${io}_channel.ml" \
+        "let seek = Stdlib.LargeFile.seek_$io"$'\n' "let seek t p = Stdlib.LargeFile.seek_$io t p"$'\n'
+      replace 73 "stdio ${io}_channel set_binary_mode" "duniverse/stdio/src/${io}_channel.ml" \
+        "let set_binary_mode = Stdlib.set_binary_mode_$io"$'\n' "let set_binary_mode t b = Stdlib.set_binary_mode_$io t b"$'\n'
+    done
+    for f in output_string output_bytes output_char output_byte output_binary_int output_value Buffer.output_buffer; do
+      replace 73 "stdio out_channel ${f#*.}" duniverse/stdio/src/out_channel.ml \
+        "let ${f#*.} = Stdlib.$f"$'\n' "let ${f#*.} t x = Stdlib.$f t x"$'\n'
+    done
+  fi
+  if vendored duniverse/spelll 73 spelll; then
+    replace 73 "spelll debug_print" duniverse/spelll/src/Spelll.ml \
+      "let debug_print = debug_print output_char" "let debug_print = debug_print (fun oc c -> output_char oc c)"
+  fi
+}
+
+xmlm_make_output() {
+  replace 73 "$1 make_output channel" "$1" \
+    "| \`Channel c -> (output_substring c), (output_char c)" \
+    "| \`Channel c -> (fun s p l -> output_substring c s p l), (fun ch -> output_char c ch)"
+  replace 73 "$1 make_output buffer" "$1" \
+    "| \`Buffer b -> (Std_buffer.add_substring b), (Std_buffer.add_char b)" \
+    "| \`Buffer b -> (fun s p l -> Std_buffer.add_substring b s p l), (fun c -> Std_buffer.add_char b c)"
 }
 
 # extlib's List/String re-export stdlib functions through `include`, and
@@ -511,6 +658,8 @@ extlib_patches() {
     $'\nlet mem x t = mem x t\nlet memq x t = memq x t\n'
   after "$num" "extlib String" "$d/extString.ml" $'include String\n' \
     $'\nlet blit a b c d e = blit a b c d e\nlet index_from a b c = index_from a b c\nlet index_from_opt a b c = index_from_opt a b c\nlet rindex_from a b c = rindex_from a b c\nlet rindex_from_opt a b c = rindex_from_opt a b c\n'
+  replace 73 "extlib Std.output_file" "$d/std.ml" \
+    "(fun () -> close_out ch) (output_string ch) text" "(fun () -> close_out ch) (fun t -> output_string ch t) text"
   replace "$list_num" "extlib List.t" "$d/extList.mli" \
     $'type \'a t = \'a list\n#if OCAML >= 408\n    = [] | (::) of \'a * \'a list\n#endif\n' \
     $'type \'a t = \'a list\n'
@@ -552,6 +701,60 @@ post_expand_patches() {
     replace 71 "core_pervasives :=" "$CP" \
       $'external (:=) : ((\'a ref)[@local_opt ]) -> \'a -> unit = "%setfield0"' \
       $'external (:=) : (\'a : any). ((\'a ref)[@local_opt ]) -> \'a -> unit = "%setfield0_singleton"[@@layout_poly ]'
+  fi
+  if vendored duniverse/int_repr/src 73 int_repr; then
+    replace 73 "int_repr Make_get(Bytes)" duniverse/int_repr/src/int_repr.ml \
+      "    include (Make_get)(Bytes)"$'\n' \
+      "    include (Make_get)(struct include Bytes let get_uint8 b i = get_uint8 b i let get_uint16_ne b i = get_uint16_ne b i let get_int32_ne b i = get_int32_ne b i let get_int64_ne b i = get_int64_ne b i end)"$'\n'
+    replace 73 "int_repr Make_set(Bytes)" duniverse/int_repr/src/int_repr.ml \
+      "    include (Make_set)(Bytes)"$'\n' \
+      "    include (Make_set)(struct include Bytes let set_uint8 b i v = set_uint8 b i v let set_uint16_ne b i v = set_uint16_ne b i v let set_int32_ne b i v = set_int32_ne b i v let set_int64_ne b i v = set_int64_ne b i v end)"$'\n'
+  fi
+  # core_pervasives.ml is `include Stdlib` against an .mli with stock types;
+  # unsafe_really_input is only in OxCaml's Stdlib, hence the split (73).
+  if vendored duniverse/core/core/src 73 core; then
+    variant 73 "core core_pervasives.ml" duniverse/core/core/src/core_pervasives.ml $'include Stdlib\n' "$(cat <<'CORE'
+include Stdlib
+let open_out_gen m p f = open_out_gen m p f
+let open_in_gen m p f = open_in_gen m p f
+let output c b o l = output c b o l
+let output_substring c s o l = output_substring c s o l
+let input c b o l = input c b o l
+let really_input c b o l = really_input c b o l
+let unsafe_really_input c b o l = unsafe_really_input c b o l
+let really_input_string c n = really_input_string c n
+let output_char c x = output_char c x
+let output_string c x = output_string c x
+let output_bytes c x = output_bytes c x
+let output_byte c x = output_byte c x
+let output_binary_int c x = output_binary_int c x
+let output_value c x = output_value c x
+let seek_out c p = seek_out c p
+let seek_in c p = seek_in c p
+let set_binary_mode_out c b = set_binary_mode_out c b
+let set_binary_mode_in c b = set_binary_mode_in c b
+module LargeFile = struct
+  include LargeFile
+  let seek_out c p = seek_out c p
+  let seek_in c p = seek_in c p
+end
+CORE
+)"$'\n'
+  fi
+  if vendored vendor/infer/infer/src/IR 73 infer; then
+    replace 73 "infer ErlangTypeName.calculate_hash" vendor/infer/infer/src/IR/ErlangTypeName.ml \
+      "(Fn.flip Stdlib.Bytes.get_int64_be 0)" "(fun b -> Stdlib.Bytes.get_int64_be b 0)"
+  fi
+  if vendored duniverse/liquidsoap/src/lang/base 73 liquidsoap; then
+    replace 73 "liquidsoap Lang_string.print_string" duniverse/liquidsoap/src/lang/base/lang_string.ml \
+      "let default = output_string stdout in" "let default s = output_string stdout s in"
+  fi
+  # oxcaml#7408 added a mentionability to Env_module; the OxCaml version is
+  # unchanged, so its compiler-libs tells them apart (73).
+  if vendored duniverse/js_of_ocaml/compiler/lib/ocaml_compiler.oxcaml.ml 73 js_of_ocaml; then
+    stdlib_variant 73 "jsoo Env_module mentionability" duniverse/js_of_ocaml/compiler/lib/ocaml_compiler.oxcaml.ml \
+      compiler-libs/env.mli mentionability \
+      "Env.Env_module (summary, ident, _, _, _, _))[@if oxcaml]" "Env.Env_module (summary, ident, _, _, _, _, _))[@if oxcaml]"
   fi
   # irmin's Reversed_list.t is list, so its parameter is `any` too when list's
   # is (71).
