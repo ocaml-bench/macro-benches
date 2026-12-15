@@ -18,7 +18,7 @@ a bigger factor parses bigger HTML and retains more. Only bounded-cost loops are
 (the two super-linear pieces stay fixed) so growth is ~linear; factor 1 reproduces the
 frozen bench. Measured on 5.5.0, Ryzen 9 9950X:
 
-| rung | scale | wall | RSS | peak heap | allocated | gc% | max pause |
+| input size | scale | wall | RSS | peak heap | allocated | gc% | max pause |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | small | 1 | 7.1s | 0.37 GB | 0.63 GB | 1.65 G w | 5% | 22 ms |
 | default | 3 | 19.6s | 1.09 GB | 1.86 GB | 4.84 G w | 5% | 53 ms |
@@ -45,4 +45,4 @@ Each of the three legacy programs takes an in-process repetition count as `Sys.a
 - Links against system libevent + libcurl with an explicit rpath.
 - `devkit_stre`/`network`/`gzip` are wrapper scripts that exec the real `.exe` in
   `_build-<runtime>`; if you wipe that dir, delete the wrapper output too. `devkit_htmlstream`
-  (and its rungs) is a copied standalone binary.
+  (and its input sizes) is a copied standalone binary.

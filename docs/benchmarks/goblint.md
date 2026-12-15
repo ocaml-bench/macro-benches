@@ -14,11 +14,11 @@ synthetic Btor2C-style bit-vector state machine — `N` state variables updated 
 `for(;;)` loop via masked bit-vector logic, in the same shape as the frozen `bench.c`
 — and analyses it with the same config. A bigger `N` means more variables tracked
 and more program points, so the constraint solver does proportionally more fixpoint
-work; the values are masked so each rung reaches a fixpoint and proves every assert
+work; the values are masked so each input size reaches a fixpoint and proves every assert
 safe. Measured on OCaml 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`; olly from
 `perf_grp1|re-25|md-2`):
 
-| rung | N | wall | RSS | gc% | allocated | minor GC |
+| input size | N | wall | RSS | gc% | allocated | minor GC |
 | --- | --- | --- | --- | --- | --- | --- |
 | `small` | 100 | 4.3s | 77 MB | 22% | 3.83 G w | 14645 |
 | `default` | 165 | 16.3s | 120 MB | 27% | 14.0 G w | 53525 |
@@ -37,7 +37,7 @@ Kept for reference, not run by default (`RUNNING_TAG=legacy`):
 
 - `goblint` — the FROZEN exact reproducer for ocaml#13733: the fixed ~5.6 KB SV-COMP
   input `btor2c-lazyMod.vcegar_QF_BV_itc99_b13_p02.c`. Too short (~0.2s) for a macro
-  rung, but kept because it is the issue repro.
+  input size, but kept because it is the issue repro.
 
 ## Notes
 

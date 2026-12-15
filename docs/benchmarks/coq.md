@@ -9,13 +9,13 @@ when `OCAMLRUNPARAM` is unset, so the harness runs it without one.
 
 ## Ladder
 
-Input size = the **`make_tree` depth** `D`. Each rung type-checks a tiny vendored
+Input size = the **`make_tree` depth** `D`. Each input size type-checks a tiny vendored
 `.v` whose only work is `Compute tree_size (make_tree D)`, which builds a 2^D-node
 tree and reduces its size to a 2^D-deep unary `nat`; raising `D` by one more than
 doubles the allocation and reduction work, so the ladder is exponential and
 discrete. Measured on OCaml 5.4.1, Ryzen 9 9950X, with olly's default ring:
 
-| rung | depth | wall | RSS | gc% | max pause |
+| input size | depth | wall | RSS | gc% | max pause |
 | --- | --- | --- | --- | --- | --- |
 | `small` | 19 | 8.1s | 2.6 GB | 69% | 222 ms |
 | `default` | 20 | 17.9s | 5.7 GB | 74% | 354 ms |

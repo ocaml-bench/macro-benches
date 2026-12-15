@@ -10,12 +10,12 @@ that promotes and then collects that tree.
 Input size = the **JSON document size**, driven by `argv.2` as a generated in-process
 record count (iterations pinned to 1 — pure working set, not repetition). Each record is
 a small nested object (~128 bytes), so the document and the tree it parses into grow with
-the count; ~28% of allocation is promoted at every rung (the parse-and-promote path). The
+the count; ~28% of allocation is promoted at every input size (the parse-and-promote path). The
 tree is boxed and pointer-dense, so RSS is ~13x the document size. Measured on 5.5.0,
 Ryzen 9 9950X (wall/RSS from `fingerprint.sh` `v=0x400`; gc%/pause from olly
 `perf_grp1|re-25|md-2`):
 
-| rung | records | doc size | wall | RSS | gc% | max pause |
+| input size | records | doc size | wall | RSS | gc% | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 2M | 257 MB | 5.5s | 3.25 GB | 28.9% | 161 ms |
 | `_default` | 6M | 771 MB | 16.3s | 10.0 GB | 33.6% | 209 ms |

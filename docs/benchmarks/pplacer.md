@@ -12,11 +12,11 @@ scan — a mixed FFI-plus-tree workload dominated by GSL matrix-vector compute.
 The ladder scales **n_sites** (alignment length, via `PPLACER_LIKE_MULT`) by
 replicating the reference alignment's columns. The Glv are GSL-backed **off-heap**
 `Bigarray`s sized by n_sites, so a bigger alignment grows the off-heap working set
-linearly; the per-edge scan count (40) is held fixed across rungs. Measured on
+linearly; the per-edge scan count (40) is held fixed across input sizes. Measured on
 OCaml 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`; olly from
 `perf_grp1|re-25|md-2`):
 
-| rung | mult | sites | wall | RSS | allocated | gc% |
+| input size | mult | sites | wall | RSS | allocated | gc% |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 8 | 17.6k | 4.7s | 0.22 GB | 2.1 G w | 0.6% |
 | `_default` | 25 | 55k | 14.9s | 0.65 GB | 6.6 G w | 0.6% |

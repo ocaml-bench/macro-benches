@@ -1,27 +1,42 @@
 # macro-benches
 
-A suite of real-world OCaml programs used as macro-benchmarks, for comparing multiple OCaml runtimes
-on real world workloads: compilers, provers, static analysers, etc.
+A suite of real-world OCaml programs used as macro-benchmarks, for comparing multiple OCaml runtimes on real world workloads: compilers, provers, static analysers, etc.
 
-Every dependency is vendored into the repo with
-[opam-monorepo](https://github.com/tarides/opam-monorepo), so every runtime
-compiles byte-identical source.
+Every dependency is vendored into the repo with [opam-monorepo](https://github.com/tarides/opam-monorepo), so every runtime compiles byte-identical source.
 
 The benchmarks can be used in two ways:
 
 - **Standalone.** Run `make setup` once, then build any single benchmark under any opam switch and run the binary yourself.
-- **Orchestrated.** Point a benchmark orchestrator such as
-  [running-ng](https://github.com/ocaml-bench/running-ng) at the repo and let it
-  manage per-runtime switches and drive cross-runtime or
-  GC-parameter sweeps.
+- **Orchestrated.** Point a benchmark orchestrator such as [running-ng](https://github.com/ocaml-bench/running-ng) at the repo and let it manage per-runtime switches and drive cross-runtime or GC-parameter sweeps.
+
+## Choosing the benchmarks
+
+macro-benches follows the approach of Java's [DaCapo](https://doi.org/10.1145/1167473.1167488) benchmarks: it measures real OCaml applications, so the results reflect what users experience and expose regressions that smaller micro-benchmarks miss.
+
+The suite should cover the kinds of application the OCaml community builds and depends on, so that a regression shows up the way users would see it. The 21 tools span 13 categories: text processing, text/media, text formatting, web, database, compression, concurrency, compilers, static analysis, SMT solvers, proof assistants, ML/numerics and bioinformatics. A new benchmark should open a category, or exercise a different runtime behaviour within an existing one.
+
+A benchmark is included when it:
+
+- **is a real-world OCaml application**, not a synthetic kernel (those belong in
+  [micro-benches](https://github.com/ocaml-bench/micro-benches))
+- **adds diversity**: an application category, or a runtime feature, that the suite does not already cover well
+- **runs for roughly 5–25 seconds** at its `default` input size, with other input sizes for shorter or longer runs
+- **has public source**
+- **builds from fixed source**: its dependencies are vendored with opam-monorepo, so every runtime compiles the same code
+- **runs locally**, so contributors can reproduce a result on their own machine
+- ideally **builds on OxCaml** as well as OCaml
+
+We want new benchmarks in areas that need more coverage: multi-domain parallelism, ephemerons, compaction, and memory-constrained systems such as unikernels. If you know an OCaml application that fits, or want to suggest one, please
+[open an issue](https://github.com/ocaml-bench/macro-benches/issues) or a pull request. See [Build-script contract](#build-script-contract) for how a benchmark plugs in.
 
 ## The benchmarks
 
-21 active tools with each tool taking different inputs split in an **input-size ladder**: 
-`small` / `default` / `large` step (a few `huge`) whose input is chosen so each step reaches a different GC/runtime regime.  A bare run executes the `default` step of every tool; 
-other sizes are opt-in via a tag (see [Run sweeps](#run-sweeps)). 
+21 active tools. Each tool has an **input-size ladder** of `small`, `default` and
+`large` inputs (a few also have `huge`), chosen so that each input size reaches a
+different GC/runtime regime. A bare run executes the `default` input size of every
+tool; the other input sizes are opt-in (see [Run sweeps](#run-sweeps)).
 
-| Benchmark | `default` program | What it runs | Category |
+| Tool | `default` program | What it runs | Category |
 |-----------|-------------------|--------------|----------|
 | [menhir](docs/benchmarks/menhir.md) | `menhir_ocamly` | Builds the canonical LR(1) automaton for the OCaml grammar (`--canonical --list-errors`) | Text processing |
 | [cpdf](docs/benchmarks/cpdf.md) | `cpdf_squeeze_default` | Merges 24 copies of an ~8.7 MB reference PDF and recompresses every object stream | Text/media |
@@ -29,10 +44,10 @@ other sizes are opt-in via a tag (see [Run sweeps](#run-sweeps)).
 | [coq](docs/benchmarks/coq.md) | `coqc_tree_default` | Coq kernel reduction of `tree_size (make_tree 20)` over unary `nat` | Proof assistant |
 | [ahrefs-devkit](docs/benchmarks/ahrefs-devkit.md) | `devkit_htmlstream_default` | Devkit's `HtmlStream.parse` GC-stress suite at content scale 3 | Web |
 | [irmin](docs/benchmarks/irmin.md) | `irmin_mem_rw_default` | 10000 keys written into one flat directory node of an in-memory Irmin store | Database |
-| [ocamlformat](docs/benchmarks/ocamlformat.md) | `ocamlformat_rocq_default` | Formats a ~100k-line OCaml source (30x the reference workload) | Build tool |
+| [ocamlformat](docs/benchmarks/ocamlformat.md) | `ocamlformat_rocq_default` | Formats a ~100k-line OCaml source (30x the reference workload) | Text formatting |
 | [decompress](docs/benchmarks/decompress.md) | `test_decompress_default` | Pure-OCaml zlib round-trip over a 256 MB payload | Compression |
 | [eio](docs/benchmarks/eio.md) | `eio_conc_default` | 9000 producer/consumer fiber pairs, each on its own bounded stream (needs OCaml 5.2+) | Concurrency |
-| [sedlex](docs/benchmarks/sedlex.md) | `sedlex_tokenize_default` | Tokenizes 6M generated lines, retaining every token | Text processing |
+| [sedlex](docs/benchmarks/sedlex.md) | `sedlex_tokenize_default` | Tokenises 6M generated lines, retaining every token | Text processing |
 | [yojson](docs/benchmarks/yojson.md) | `ydump_repeat_default` | Parses a generated 771 MB JSON document (6M records) into a tree | Text processing |
 | [zarith](docs/benchmarks/zarith.md) | `zarith_pi_default` | Computes 38000 digits of pi with GMP | ML/Numerics |
 | [owl](docs/benchmarks/owl.md) | `owl_gc_default` | Gromov-Wasserstein distances over 400x400 matrices via single-threaded OpenBLAS | ML/Numerics |
@@ -45,17 +60,11 @@ other sizes are opt-in via a tag (see [Run sweeps](#run-sweeps)).
 | [js_of_ocaml](docs/benchmarks/js_of_ocaml.md) | `jsoo_default` | Compiles a 14 MB bytecode (80 replicas of the JSOO classics) to JavaScript | Compiler |
 | [infer](docs/benchmarks/infer.md) | `infer_default` | Infer's multicore (domains) Java analysis of 215 classes of a real bytecode corpus: guava, byte-buddy, lucene, bcprov | Static analysis |
 
-Two more tools ship in the tree but are currently disabled:
-[merlin](docs/benchmarks/merlin.md) (an upstream race in the domains typer) and
-[lavyek](docs/benchmarks/lavyek.md) (it lives in a private repo). Their pages
-explain the details and what coverage they would add back.
-
 ## Quick start
 
 ### Prerequisites
 
 opam 2.3+ and a switch with `dune` and `ocamlfind`, plus the system libraries below.
-<!-- TODO(docs): ocamlfind can come from any switch on PATH (e.g. macro-benches-tools); the runtime switch needs only the compiler. -->
 
 Debian/Ubuntu:
 
@@ -81,7 +90,7 @@ export C_INCLUDE_PATH=/usr/local/include LIBRARY_PATH=/usr/local/lib
 ```
 
 Also set `LOCALBASE` if your packages are somewhere other than `/usr/local`. Several
-suites need a source patch on FreeBSD; `make setup` applies them all.
+tools need a source patch on FreeBSD; `make setup` applies them all.
 
 macOS (Apple Silicon, Homebrew):
 
@@ -91,11 +100,11 @@ brew install autoconf automake pkgconf gmp mpfr libevent openblas gsl \
 python3 -m pip install --break-system-packages pyyaml
 ```
 
-No exports are needed: the setup scripts add Homebrew's paths. `gcc` is for
-goblint (its C frontend rejects Apple clang); `coreutils` provides `gtimeout`.
+No exports are needed, the setup scripts add Homebrew's paths. `gcc` is for
+goblint (its C frontend rejects Apple clang) and `coreutils` provides `gtimeout`.
 
 `brew install` also upgrades any of these already installed, and the formulae that
-depend on them; set `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1` to skip the
+depend on them. Set `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1` to skip the
 dependents. If the Command Line Tools are older than your macOS, setup will point
 the compilers at the right SDK automatically.
 
@@ -106,11 +115,9 @@ cd ~/macro-benches
 make setup          # or: bash scripts/setup-monorepo.sh
 ```
 
-This pulls the vendored packages, applies the source patches, builds the few
-non-dune dependencies (pplacer, apron, rocq), replaces ppx preprocessing with its expanded source, and test-builds every binary.
+This pulls the vendored packages, applies the source patches, builds the few non-dune dependencies (pplacer, apron, rocq), replaces ppx preprocessing with its expanded source, and test-builds every binary.
 
-Verified with dune **3.24.2**. If you already have a populated
-`duniverse/` and are moving to dune 3.24+, rerun `make setup`.
+Verified with dune **3.24.2**. If you already have a populated `duniverse/` and are moving to dune 3.24+, rerun `make setup`.
 
 ### Run one benchmark by hand
 
@@ -122,13 +129,11 @@ bash benchmarks/eio/eio.build.sh
 ./benchmarks/eio/eio-runtime
 ```
 
-The build script assumes the compiler you want to measure is already on `PATH`
-and writes its binary to `$RUNNING_OCAML_OUTPUT` (defaulting to
-`<tool>-<runtime>` in the benchmark's own directory). See
-[Build-script contract](#build-script-contract).
+The build script assumes the compiler you want to measure is already on `PATH` and writes its binary to `$RUNNING_OCAML_OUTPUT` (defaulting to `<tool>-<runtime>` in the benchmark's own directory). See [Build-script contract](#build-script-contract).
 
-Most benchmarks take an input file, an input size, or a step
-selector. To know a bit more more about each benchmark, you may ask the manifest using the program name from the table above, which prints *name, tool, script, timeout, expected exit, args*:
+Most programs take an input file or an input size. To find out more about a
+program, ask the manifest using the program name from the table above. It prints
+*name, tool, script, timeout, expected exit, args*:
 
 ```bash
 python3 scripts/ci-manifest.py list | grep -E '^(eio_conc_.*|jsoo_.*)\b'
@@ -144,22 +149,22 @@ dune build -- benchmarks/eio/eio_bench.exe
 ### Run sweeps
 
 For cross-runtime or doing GC-parameter sweeps you want an
-orchestrator to manage the per-runtime switches. [running-ng](https://github.com/ocaml-bench/running-ng) can be used 
-in combination with the macro-benchmarks by checking it out and defining `export RUNNING_MACRO_BENCH_DIR=~/macro-benches`. 
+orchestrator to manage the per-runtime switches. [running-ng](https://github.com/ocaml-bench/running-ng) can be used
+in combination with the macro-benchmarks by checking it out and defining `export RUNNING_MACRO_BENCH_DIR=~/macro-benches`.
 The set of scripts helps drive the benchmark runs. To know more about how to use running-ng see its own docs.
 
-Benchmarks can be selected by setting `RUNNING_TAG`. This variable can be used to select each benchmark on a particular step of the input-size ladder,
-or to select a set of benchmarks that exercise a particular runtime feature. Tags can be combined
-with commas to indicate their union.
+running-ng selects programs with `RUNNING_TAG`, either by input size or by
+**feature** (the runtime mechanism a program exercises). Values can be combined
+with commas to select their union.
 
-| ladder tag | runs |
+| input size (`RUNNING_TAG`) | runs |
 |---|---|
-| *(unset)* / `default_run` | the `default` step of every tool, the standard suite (21) |
+| *(unset)* / `default_run` | the `default` input size of every tool (21) |
 | `small_run` / `large_run` / `huge_run` | that size across every tool (`huge_run` exists only for zarith and owl) |
 | `legacy` | the pre-ladder anchors, extra workloads, and frozen repros (30) |
 | `all_benches` | everything at once (95) |
 
-| feature tag | the mechanism, and which tools carry it |
+| feature (`RUNNING_TAG`) | the mechanism, and which tools exercise it |
 |---|---|
 | `weak_refs` | `Weak.Make` hash-consing: alt-ergo (theory terms), frama-c (EVA's state maps) |
 | `ephemerons` | the ephemeron *data* field (`Ephemeron.K1` with a value), which `weak_refs` does not reach: coq, through rocq's `CEphemeron` on the bytecode VM's global-slot path |
@@ -222,7 +227,7 @@ already activated, so its compiler and `dune` are on `PATH`. It reads:
 |---|---|---|
 | `RUNNING_OCAML_BENCH_DIR` | the benchmark's own directory (`benchmarks/<tool>/`) | the script's own directory |
 | `RUNNING_OCAML_OUTPUT` | where to write the binary (absolute) | `<bench dir>/<tool>-<runtime>` |
-| `RUNNING_OCAML_RUNTIME_NAME` | runtime tag, e.g. `ocaml-5.5.0` | `runtime` |
+| `RUNNING_OCAML_RUNTIME_NAME` | runtime name, e.g. `ocaml-5.5.0` | `runtime` |
 | `RUNNING_OCAML_SWITCH` | the active opam switch | unset |
 | `RUNNING_OCAML_SWITCH_PREFIX` | that switch's prefix path (optional; honoured if an orchestrator sets it) | resolved from `RUNNING_OCAML_SWITCH`, else the `ocamlc` on `PATH` |
 
@@ -249,8 +254,8 @@ macro-benches.opam.locked   the lock file                 (committed)
 
 ## More documentation
 
-- [docs/benchmarks/](docs/benchmarks) has a (AI generated) page per benchmark.
+- [docs/benchmarks/](docs/benchmarks) has an AI-generated page per tool.
 - [CLAUDE.md](CLAUDE.md) has the operational detail beyond the build-script
   contract above: the CI phases, the in-process iteration and ring-size
   mechanics, the vendored-source patch table, the platform notes, the
-  runtime-feature coverage matrix and known gaps, the backlog, and the gotchas worth knowing (useful info for LLMs).
+  feature coverage matrix and known gaps, the backlog, and the gotchas worth knowing (useful info for LLMs).

@@ -13,7 +13,7 @@ Three programs — `infer_small` / `infer_default` / `infer_large`, an **input-s
 each running `infer analyze --multicore` over the same pre-built capture database and differing
 only in how many classes are analysed. The workload is the **analysis** phase only: bytecode
 capture (parsing `.class` files into Infer's IR) is done once at build time, shared across the
-three rungs, and excluded from measurement.
+three input sizes, and excluded from measurement.
 
 The corpus is four pinned, real-world Java libraries — guava 27.0 (collections), byte-buddy
 1.12.21 (bytecode generation), lucene-core 9.12.0 (search), bcprov-jdk18on 1.78 (crypto),
@@ -22,12 +22,12 @@ The corpus is four pinned, real-world Java libraries — guava 27.0 (collections
 the vendored sawja; clojure was excluded because its synthetic bytecode aborts capture with an
 uncaught `Sawja_pack.Bir.Bad_stack`.
 
-Analysing all 11364 classes takes minutes, so each rung is tuned down with
-`--changed-files-index benchmarks/infer/roots_<rung>.idx`, a committed subset of the corpus
+Analysing all 11364 classes takes minutes, so each input size is tuned down with
+`--changed-files-index benchmarks/infer/roots_<size>.idx`, a committed subset of the corpus
 sampled at a fixed stride. The **input-size axis is the number of roots** — more roots means more
 procedures analysed, so more shared-heap allocation and multicore GC, at a flat capture footprint:
 
-| rung | roots | wall (`-j12`, 12 pinned cores) |
+| input size | roots | wall (`-j12`, 12 pinned cores) |
 |------|------:|--------------------------------|
 | `infer_small`   |  72 | ~10 s |
 | `infer_default` | 215 | ~19 s |
@@ -37,14 +37,14 @@ Measured on a Ryzen 9 9950X with OCaml 5.5.1 (2026-10-23). Run to run, wall time
 allocated words vary by 1-3%.
 
 To resample
-a rung for a given machine:
+an input size for a given machine:
 
 ```
 infer debug --source-files -o <capture> | grep '\.class$' | sort \
-  | awk 'NR % K == 1' > benchmarks/infer/roots_<rung>.idx
+  | awk 'NR % K == 1' > benchmarks/infer/roots_<size>.idx
 ```
 
-and pick `K` per rung so its wall lands where you want. Parallelism is `INFER_JOBS` (default: as
+and pick `K` per input size so its wall lands where you want. Parallelism is `INFER_JOBS` (default: as
 many domains as the affinity mask has CPUs, see Pinning);
 the build is oriented at machines with at least that many cores.
 
@@ -89,15 +89,15 @@ placement problem was found.
 The wrapper passes `--pulse-skip-procedures` for two procedures Pulse cannot analyse in a
 reasonable time.
 
-- `SecP384R1FieldElement.sqrt()` (bouncycastle, default rung) runs into Pulse's 120 s timeout.
-- `SignatureReader.parseType` (asm, inside byte-buddy, large rung) recurses into ~100 s of
+- `SecP384R1FieldElement.sqrt()` (bouncycastle, default input size) runs into Pulse's 120 s timeout.
+- `SignatureReader.parseType` (asm, inside byte-buddy, large input size) recurses into ~100 s of
   specialisations.
 
 ## Logging
 
 Infer's progress-bar style is `auto`, which picks `multiline` only on a tty. running-ng
 redirects to a log file, so it falls back to `plain`, and `Logging.task_progress` then prints
-`<class> starting` / `<class> DONE` around every analysed procedure. On the `_large` rung that
+`<class> starting` / `<class> DONE` around every analysed procedure. On the `_large` input size that
 is ~13M lines per invocation — ~780 MB of benchmark log — and `Logging.log` routes the same
 lines into the results-dir `logs` file when the bar is quiet, so the flag alone only moves the
 volume. One sweep wrote 23 GB of benchmark logs plus 31 GB of `logs` across four runtimes and
@@ -105,7 +105,7 @@ filled the host's disk; the writes also land inside the measured region.
 
 Two changes together fix it: the wrapper passes `--no-progress-bar`, and `vendor-infer.sh`
 patches `task_progress` to skip both log calls when the bar is `Quiet` (other styles keep
-upstream behaviour). Measured on the small rung: console 7.2 MB -> 0, `logs` 9.3 MB -> 0, with
+upstream behaviour). Measured on the small input size: console 7.2 MB -> 0, `logs` 9.3 MB -> 0, with
 `report.json` unchanged.
 
 ## The build
@@ -146,7 +146,7 @@ trunk (5.6) and `ocaml-mmtk` are not yet exercised. The pieces:
 | `scripts/vendor-infer.sh` | clone java-only Infer (`ngorogiannis/infer`, pinned in `sources.yml`) into `vendor/infer`, lay down the `dune-overlays/infer/` dune files |
 | `scripts/vendor-javalib-sawja.sh` | build cppo + extlib + camlzip + javalib + sawja into a per-runtime prefix (non-dune deps; the apron model) |
 | `scripts/vendor-infer-corpus.sh` | fetch 4 pinned Maven Central jars + merge → `vendor/.infer-corpus/corpus.jar` |
-| `benchmarks/infer/roots_{small,default,large}.idx` | committed roots subsets — the input-size ladder rungs (72/215/542 classes) |
+| `benchmarks/infer/roots_{small,default,large}.idx` | committed roots subsets — the input sizes (72/215/542 classes) |
 | `benchmarks/infer/infer.build.sh` | the running-ng build hook (prefix → dune build → capture → wrapper) |
 
 `macro-bench-infer` in `dune-project` / `macro-bench-infer.opam(.template)` declares Infer's OCaml
@@ -163,20 +163,20 @@ so the whole chain is opam-free.
 `opam-monorepo`) then `make clean-all && make setup`, and commit
 `macro-benches.opam.locked` + `dune-project` + `*.opam`.
 
-**Standalone sanity (one runtime).** The rung is selected from the output basename
-(`infer_small` / `infer_default` / `infer_large`); anything else falls to the default rung:
+**Standalone sanity (one runtime).** The input size is selected from the output basename
+(`infer_small` / `infer_default` / `infer_large`); anything else falls to the default input size:
 ```sh
 RUNNING_OCAML_RUNTIME_NAME=5.4.1 RUNNING_OCAML_OUTPUT=/tmp/infer_default-5.4.1 \
   bash benchmarks/infer/infer.build.sh
 /tmp/infer_default-5.4.1                # runs analyze --multicore -j12; time it
 ```
-The 251 MB `capture.db` is built once per runtime by the hook (shared across rungs, re-captured
+The 251 MB `capture.db` is built once per runtime by the hook (shared across input sizes, re-captured
 only when the runtime's `infer.exe` is rebuilt); the wrapper re-analyses in place.
 
-**Tuning to a farm.** Absolute time is machine-relative; the committed rungs (72/215/542 roots)
-are a starting point. Resample any rung with `infer debug --source-files -o <capture> |
-grep '\.class$' | sort | awk 'NR % K == 1' > benchmarks/infer/roots_<rung>.idx`, picking `K` per
-rung (full corpus ≈ 20× the large rung, ~350 s at `-j12` — the ceiling). Commit the result.
+**Tuning to a farm.** Absolute time is machine-relative; the committed input sizes (72/215/542 roots)
+are a starting point. Resample any input size with `infer debug --source-files -o <capture> |
+grep '\.class$' | sort | awk 'NR % K == 1' > benchmarks/infer/roots_<size>.idx`, picking `K` per
+input size (full corpus ≈ 20× the large input size, ~350 s at `-j12` — the ceiling). Commit the result.
 
 **Variants.** Default `--multicore` (shared-heap domains, single process, `INFER_JOBS` domains);
 `INFER_MULTICORE=0` gives the fork/parmap wall-clock companion — worth registering as a second

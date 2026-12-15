@@ -16,16 +16,16 @@ liquidsoap idioms as the fixed script) and parses + typechecks it **once**, in p
 no vendored files are needed. Measured on 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`;
 gc% from olly `perf_grp1|re-25|md-2`):
 
-| rung | units | script | wall | RSS | gc% | live heap | promo frac |
+| input size | units | script | wall | RSS | gc% | live heap | promo frac |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 4000 | ~1.1 MB | 4.8s | 0.26 GB | 59% | 37 M | 0.22 |
 | `_default` | 6500 | ~1.8 MB | 14.3s | 0.44 GB | 60% | 61 M | 0.24 |
 | `_large` | 12000 | ~3.3 MB | 63.5s | 0.72 GB | 59% | 113 M | 0.25 |
 
 RSS, live heap and the major-collection count (94 → 131 → 210) all grow with the script,
-so each rung reaches a bigger AST + type-environment regime. **wall is super-quadratic** in
+so each input size reaches a bigger AST + type-environment regime. **wall is super-quadratic** in
 the unit count (~n^2.1) — the type environment grows and each unit unifies against it, so
-the run gets GC-and-inference-bound fast. gc% holds a **constant ~60%** across all rungs:
+the run gets GC-and-inference-bound fast. gc% holds a **constant ~60%** across all input sizes:
 the parse-and-promote path dominates at every size, making this one of the most
 promotion-heavy, GC-throughput-sensitive workloads in the suite. A huge band is deferred.
 
