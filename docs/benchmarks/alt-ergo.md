@@ -11,13 +11,13 @@ weak-array workloads (Frama-C's CIL hash-consing is the other).
 ## Ladder
 
 Input size = the **single-solve problem size** `N` (`alt-ergo.build.sh` generates
-`alt_ergo_chain_<rung>.why`: assert `a(0)=0` and `a(i)=a(i-1)+1` for `i` in
+`alt_ergo_chain_<size>.why`: assert `a(0)=0` and `a(i)=a(i-1)+1` for `i` in
 `1..N`, prove `a(N)=N`). Solving is super-linear (~N^2.2 in both wall and live
-heap), so each rung builds a strictly bigger congruence/arithmetic structure than
+heap), so each input size builds a strictly bigger congruence/arithmetic structure than
 the one below. Measured on OCaml 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`;
 olly gc%/pause from `perf_grp1|re-25|md-2`):
 
-| rung | N | wall | RSS | gc% | top_heap | max pause |
+| input size | N | wall | RSS | gc% | top_heap | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 4000 | 4.2s | 0.59 GB | 13.6% | 76M w | 3.9 ms |
 | `_default` | 7000 | 14.1s | 1.88 GB | 17.8% | 244M w | 11.0 ms |

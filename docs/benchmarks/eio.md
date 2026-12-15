@@ -18,7 +18,7 @@ shared stream's O(n) waiter queue makes wall blow up super-linearly). Measured o
 OCaml 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`; olly gc%/pause from
 `perf_grp1|re-25|md-2`):
 
-| rung | n_pairs | wall | RSS | gc% | max pause |
+| input size | n_pairs | wall | RSS | gc% | max pause |
 | --- | --- | --- | --- | --- | --- |
 | `small` | 3000 | 5.7s | 0.69 GB | 61.9% | 6.5 ms |
 | `default` | 9000 | 17.1s | 1.99 GB | 62.6% | 36 ms |

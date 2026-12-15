@@ -19,7 +19,7 @@ frame, so the pacer forces proportionally more major cycles. Measured on OCaml
 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`; olly gc%/pause from
 `perf_grp1|re-25|md-2`):
 
-| rung | resolution | wall | RSS | gc% | major GC | max pause |
+| input size | resolution | wall | RSS | gc% | major GC | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 1080p | 5.6s | 107 MB | 94.6% | 1104 | 4.8 ms |
 | `_default` | 4K | 22.5s | 116 MB | 93.6% | 4413 | 4.9 ms |

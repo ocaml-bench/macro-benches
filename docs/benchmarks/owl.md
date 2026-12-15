@@ -9,20 +9,20 @@ off-heap `Bigarray` data, and BLAS, so it stresses `Bigarray` allocation/finalis
 ## Ladder
 
 Input size = the **matrix dimension** (`OWL_MATRIX_DIM`); the off-heap `Bigarray`
-live set is `100 · dim² · 8` bytes, so RSS grows ~quadratically and each rung
+live set is `100 · dim² · 8` bytes, so RSS grows ~quadratically and each input size
 reaches a footprint regime the one below did not. Measured on 5.5.0, Ryzen 9 9950X,
 OpenBLAS single-threaded:
 
-| rung | dim | wall | RSS | gc% | max pause |
+| input size | dim | wall | RSS | gc% | max pause |
 | --- | --- | --- | --- | --- | --- |
 | small | 250 | 4.7s | 102 MB | 18% | 0.07 ms |
 | default | 400 | 15s | 182 MB | 6% | 0.10 ms |
 | large | 800 | 98s | 573 MB | 2% | 0.71 ms |
 
 Read this ladder by **RSS**, not `top_heap_words` (flat, since the bulk data is
-off-heap). BLAS work grows with dim³ and GC work with dim², so gc% falls as the rungs
-grow: `_small` is the GC-throughput rung, `_large` the off-heap footprint rung. Pauses
-stay under 1 ms on every rung.
+off-heap). BLAS work grows with dim³ and GC work with dim², so gc% falls as the input sizes
+grow: `_small` is the GC-throughput input size, `_large` the off-heap footprint input size. Pauses
+stay under 1 ms on every input size.
 
 ## Legacy
 

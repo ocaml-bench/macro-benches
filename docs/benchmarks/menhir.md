@@ -10,12 +10,12 @@ with the automaton), large-array allocation for the state tables, polymorphic
 
 Menhir has no callable main to loop in-process, so the input-size axis is the
 **size of the parser automaton** — grown by feeding a bigger grammar and/or the
-fuller `--canonical` LR(1) construction. The rungs are therefore three distinct
-grammar/mode configs (not a single scaled parameter); each rung's state tables
+fuller `--canonical` LR(1) construction. The input sizes are therefore three distinct
+grammar/mode configs (not a single scaled parameter); each input size's state tables
 live across the whole run, so RSS and live heap grow with it. Measured on 5.5.0,
 Ryzen 9 9950X:
 
-| rung | program / config | wall | gc% | RSS | live heap | max pause |
+| input size | program / config | wall | gc% | RSS | live heap | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | small | `menhir_sysver` — sysver, `--table` | 7.8s | 32% | 0.72 GB | 93 M w | 11.7 ms |
 | default | `menhir_ocamly` — ocaml, `--canonical --list-errors` | 13.2s | 20% | 2.76 GB | 353 M w | 20.6 ms |
@@ -24,14 +24,14 @@ Ryzen 9 9950X:
 Wall, RSS, live heap, minor-collection count and pause length all grow monotonically
 (0.72 → 4.0 GB; 93 → 513 M words). gc% is not monotone — the `ocamly` default is more
 compute-bound (canonical construction + `--list-errors` reachability dominate its wall),
-so its 20% dips below the two `sysver` rungs.
+so its 20% dips below the two `sysver` input sizes.
 
 ## Legacy
 
 Kept for reference, not run by default (`RUNNING_TAG=legacy`):
 
 - `menhir_sql_parser` — a fast standalone LALR-path bench (sql-parser, `-v -t`, ~1.2s /
-  0.31 GB). Not a ladder rung: LALR caps it at ~1.2s and `--canonical` blows up to
+  0.31 GB). Not an input size: LALR caps it at ~1.2s and `--canonical` blows up to
   268s / 40 GB (a fragile state explosion), so there is no usable middle.
 
 ## Notes

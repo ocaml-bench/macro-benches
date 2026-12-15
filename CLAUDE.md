@@ -18,15 +18,15 @@ matrix and gaps, the gotchas, and the backlog.
   `lavyek` disabled — see their doc pages). ocamlc counts as one tool but spans
   two benchmark dirs (ocamlc-self-compile + ocamlc-compile-uucp); `infer` is
   vendored manually (not opam-monorepo) — see its doc page and the patch table.
-- **Input-size ladder + tags.** Each tool has `small`/`default`/`large` (a few
-  also `huge`) rungs whose input reaches a different GC/runtime regime, not just a
+- **Input-size ladder.** Each tool has `small`/`default`/`large` (a few
+  also `huge`) input sizes whose input reaches a different GC/runtime regime, not just a
   scaled-up copy. The selection lives in running-ng's `macro_base.yml` `tags:`
   (`default_run`/`small_run`/`large_run`/`huge_run`/`legacy`/`all_benches`); a bare
   run auto-applies `default_run`. **Legacy** = the pre-ladder anchors, extra
   per-tool workloads, and frozen issue reproducers (`liq_video_frames_pool` #14533,
   `goblint` #13733) — kept, run only with `RUNNING_TAG=legacy`. In THIS repo the
   same split is in `benchmarks/manifest.yml`: all 94 programs listed (build-all),
-  the 20 small rungs flagged `ci_run: true` (what CI runs, via `ci-manifest.py
+  the 20 small programs flagged `ci_run: true` (what CI runs, via `ci-manifest.py
   list-run`). The `knob-a-rungs` branch name is historical — docs say "input-size
   ladder".
 - Driven by `~/running-ng` (suite type `OCamlBenchmarkSuite`, **not** the
@@ -117,7 +117,7 @@ macro-specific env var is needed, and the contract matches `~/micro-benches/`
 name-for-name. (`RUNNING_MACRO_BENCH_DIR` is a *run*-time variable — the
 manifest's `args` interpolate it to reach input files — not a build-time one.)
 
-Because `_build-<runtime>` is keyed by the runtime tag, two runtimes never
+Because `_build-<runtime>` is keyed by the runtime name, two runtimes never
 clobber each other; benches shares one `_build/` per benchmark across runtimes,
 so switching runtime there rebuilds from scratch.
 
@@ -134,7 +134,7 @@ check` only cross-checks the `case "${BM_NAME}"` / `case "${OUT_BASE}"` form
 
 **Builds run in parallel** (`.parallel-builds` at the root tells running-ng it
 may; it then builds up to 16 (benchmark, runtime) pairs at once, but a script's
-programs for one runtime always in turn, since rungs share that runtime's
+programs for one runtime always in turn, since input sizes share that runtime's
 caches). So a build script must be safe next to the same script for another
 runtime, and next to every other script:
 - call dune as `dune_locked build ...` (scripts/lib-portable.sh): a second dune
@@ -162,7 +162,7 @@ congruence chains, goblint's state machines, ocamlformat's line ladder and jsoo'
 replicated sources are generated in the build script, skipped if already present,
 and gitignored. Runtime-independent ones are generated once and shared by every
 runtime in a sweep; the ones that must be built *by the runtime under test*
-(jsoo's and `ocamlc-compile-uucp`'s bytecode) carry the runtime tag in their
+(jsoo's and `ocamlc-compile-uucp`'s bytecode) carry the runtime name in their
 filename instead. Manifest entries whose `args` name such a file need
 `inputs_generated: true` (see §CI check 4).
 
@@ -266,7 +266,7 @@ Three phases, all driven off `benchmarks/manifest.yml`:
      chain_large}` and `ocamlformat_rocq_{small,default,large}` entries, whose
      `.why`/`.ml` inputs are built by their build script and gitignored, so a
      fresh checkout does not have them. Benchmarks that generate inputs but take a
-     rung *selector* rather than a path (goblint, jsoo) need no flag: the check
+     input size *selector* rather than a path (goblint, jsoo) need no flag: the check
      only looks at in-tree paths in `args`;
   5. one `docs/benchmarks/<tool>.md` per tool, both directions.
 
@@ -301,12 +301,12 @@ Notes for whoever touches this next:
 - **In the manifest rows, `args` is the last column on purpose.** Bash treats TAB as
   whitespace-IFS, so an empty field mid-row collapses and shifts every later column;
   the programs with no args would silently take the next field as their argv.
-- **Ladder rungs are deliberately absent.** The base rung is the signal CI needs,
-  and the big rungs don't fit a hosted runner (sedlex's large rung peaks near
-  27 GB RSS). When rungs land on master, list only the `_small` one.
+- **Larger input sizes are deliberately absent.** The base input size is the signal CI needs,
+  and the big input sizes don't fit a hosted runner (sedlex's large input size peaks near
+  27 GB RSS). When input sizes land on master, list only the `_small` one.
 - **`SKIP_TEST_BUILD=1`** makes `setup-monorepo.sh` skip its `[9/9]` test build.
   CI sets it because that step targets the default `_build/` while the build
-  scripts target `_build-<tag>/` — running both compiles the duniverse twice.
+  scripts target `_build-<runtime>/` — running both compiles the duniverse twice.
 - **One dune for every leg, never built by the compiler under test**:
   `.github/dune-pin.env` pins the version (3.24.2, as running-ng's tools switch)
   and the sha256 of each release binary; `scripts/install-dune.sh` downloads it
@@ -429,7 +429,7 @@ README lists the apt and pkg lines. What it deliberately does not carry:
   `devel/py-pyyaml` in 2024, so older releases spell it `py311-yaml`.
   `ci-freebsd.yml` derives the name and then verifies `python3 -c 'import yaml'`
   rather than asserting a spelling. Do the same by hand.
-- Five suites need a source patch on FreeBSD, all applied by `make setup`: devkit
+- Five tools need a source patch on FreeBSD, all applied by `make setup`: devkit
   (25), owl (26), pplacer (27), and goblint (29 and 30, plus its apron chain
   needing `gmake`). Note **28 is not a FreeBSD patch**, despite sitting in that
   run of numbers.
@@ -632,7 +632,7 @@ same source and none needs ppxlib (which trunk and OxCaml can't always build).
 - **infer's wrapper skips two Pulse procedures** (`--pulse-skip-procedures`):
   bouncycastle's `SecP384R1FieldElement.sqrt()` hit the 120 s timeout and asm's
   `SignatureReader.parseType` recursed for ~100 s, so infer_default and infer_large both
-  measured ~123 s at any `--jobs`. A new one shows as equal walls across rungs and a
+  measured ~123 s at any `--jobs`. A new one shows as equal walls across input sizes and a
   `TIMEOUT in pulse` line in the capture dir's `logs`. See docs/benchmarks/infer.md.
 
 ## Per-session workflow
@@ -783,10 +783,10 @@ MMTk-only issues:
 | `alt_ergo_chain_small` | 4.2 | 14 | live congruence structure (76M w, N=4000) | input size = single-solve problem size (chain VC a(i)=a(i-1)+1) |
 | `alt_ergo_chain_default` | 14 | 18 | live congruence (244M w, N=7000) | as small, bigger single solve |
 | `alt_ergo_chain_large` | 38 | 26 | live congruence (638M w, N=10500, RSS 4.9GB) | heap-scan-bound; gc% RISES, p99.9 pause 22ms |
-| `menhir_sysver` | 7.8 | 32 | minor (sysver table, 0.72GB) | Hashtbl growth — input-size ladder rung **small** |
-| `menhir_ocamly` | 13 | 20 | minor (ocaml canonical LR, 2.76GB) | Hashtbl scale, large arrays — ladder rung **default** |
-| `menhir_sysver_canonical` | 87 | 36 | minor (sysver canonical LR `--table`, 4.0GB) | canonical state-table explosion — ladder rung **large** |
-| `menhir_sql_parser` | 1.2 | 27 | minor (LALR + verbose, 0.31GB) | menhir internals — fast LALR extra, not a ladder rung |
+| `menhir_sysver` | 7.8 | 32 | minor (sysver table, 0.72GB) | Hashtbl growth — input size **small** |
+| `menhir_ocamly` | 13 | 20 | minor (ocaml canonical LR, 2.76GB) | Hashtbl scale, large arrays — input size **default** |
+| `menhir_sysver_canonical` | 87 | 36 | minor (sysver canonical LR `--table`, 4.0GB) | canonical state-table explosion — input size **large** |
+| `menhir_sql_parser` | 1.2 | 27 | minor (LALR + verbose, 0.31GB) | menhir internals — fast LALR extra, not an input size |
 | `ocamlc_self_compile` | 8.6 | 33 | minor-heavy + Marshal | Marshal (`.cmi`/`.cmo`), Hashtbl, Bigarray emit buffer, AST allocation |
 | `ocamlc_compile_uucp` | 2 | 17 | major-active, collected (78MB) | data/constant tables → active major GC (opposite character to self_compile) |
 | `ocamlc_compile_uucp_small` | 6 | 17 | major-GC-throughput (N=3, 87MB, 376 major) | compiler size ladder = uucp replicas; RSS flat, major GC scales |
@@ -808,22 +808,22 @@ MMTk-only issues:
 | `infer_large` | ~41† | 16 | as small, most procedures (542 roots, ~20x = full corpus) | shared-heap multicore GC at scale; read by wall + (pending) olly GC counts |
 
 (`merlin_bench` and `lavyek_kv_*` omitted — disabled. frama-c input size = `-eva-precision` (2nd
-wrapper arg); slevel is inert; no >5min huge rung reachable via EVA knobs — see
+wrapper arg); slevel is inert; no >5min huge input size reachable via EVA knobs — see
 `docs/benchmarks/frama-c.md`. gc% FALLS with size (13→11→3%, mutator-bound at large) while
 tail pause GROWS (3.1→8.9→11.5ms) — small/default GC-throughput-sensitive, large
 GC-latency-sensitive. olly re-25|md-2, 5.5.0, 2026-07-24. †`infer` walls and gc% are
 `analyze --multicore -j12` pinned to 12 cores of monolith, 5.5.1, 2026-10-23, with two
 Pulse procedures skipped (see below); wall is machine-, jobs- and roots-relative, and
-the shared per-runtime capture makes back-to-back rungs mildly order-dependent — see
+the shared per-runtime capture makes back-to-back input sizes mildly order-dependent — see
 its doc page.)
 
 ## Runtime-feature coverage matrix
 
-Tags are assigned from **source-grounded** inspection of each benchmark's hot path
+Features are assigned from **source-grounded** inspection of each benchmark's hot path
 (read the driver `.ml`, `grep` the vendored tool for actual uses). We do not trust
-upstream feature lists, only what is reachable from the workload we run. A tag whose
+upstream feature lists, only what is reachable from the workload we run. A feature whose
 hot-path set is empty is a **coverage gap** (listed below). Re-audited 2026-09-21
-against a `perf` profile and an `strace` of every small rung on 5.5.0; rows now cite
+against a `perf` profile and an `strace` of every tool at its small input size on 5.5.0; rows now cite
 the measurement where there is one.
 
 running-ng's `tags:` block is a **coarser selection layer** over this matrix, not a
@@ -840,18 +840,18 @@ loudly when named, which is how a gap stays discoverable: `io_uring` and
 `ocaml_finalisers`. They are deliberately absent from the README, since that table is
 a list of what you can run; this file is where they are documented.
 
-| Tag | Runtime mechanism | hot-path benchmarks | cold |
+| Feature | Runtime mechanism | hot-path benchmarks | cold |
 |---|---|---|---|
 | **minor-gc** | `caml_alloc_small` fast path, young-ptr bump | coqc_corelib_stress, menhir_*, alt_ergo_*, zarith_pi, sedlex_tokenize, devkit_{network,htmlstream,stre}, cpdf_*, ydump_repeat, liq_parse_typecheck, ocamlc_self_compile, jsoo, ocamlformat_rocq, goblint | — |
 | **major-promotion** | minor→major copy, slice work | liq_parse_typecheck, ydump_repeat, test_decompress, eio_fiber_stream | most allocation-light benches |
 | **custom-block finalisation** | `caml_alloc_custom_mem` + `finalize` cb; `caml_ba_finalize` | zarith_pi (`Z.t`, `caml_z.c:323`), owl_gc (`Bigarray.Array2`), liq_video_frames_pool (Y/U/V Bigarrays + `pool_stubs.c`), test_decompress (Bigstringaf), devkit_gzip (`z_stream`, `zlibstubs.c:61`), pplacer (GSL Vector/Matrix, which ARE Bigarrays), infer (sqlite3 db/stmt handles, `sqlite3_stubs.c:398,533,859`) | — |
 | **explicit `Gc.finalise`** | `caml_final_register` from user OCaml | — (**verified gap**, 2026-09-21; running-ng tag `ocaml_finalisers`) | pplacer_testsuite only: `Gsl.Eigen.symmv` in `tests/pplacer/test_matrix.ml:10` registers one per workspace (`gsl-ocaml/src/eigen.ml:16`), a handful of calls. The `pplacer_like_*` ladder never reaches one — `diagd.ml` diagonalises without GSL. merlin_bench (`mreader_extend.ml:52`, not the query path) |
 | **`Bigarray` allocation** | `caml_ba_alloc` (custom block + off-heap bytes) | owl_gc (dim×dim Float64 Array2; input size `OWL_MATRIX_DIM` scales it 100→800, RSS 102MB→573MB across the ladder), liq_video_frames_pool (1280×720 YUV420), test_decompress (Bigstringaf; `caml_ba_get_N` is 4.6% of cycles), pplacer_{testsuite,like_*} (`Gsl.Vector.vector` IS a float64 `Array1`, read by `linear_c.c:32` through `Caml_ba_data_val`), ocamlc_{self_compile,compile_uucp_*} (`emitcode.ml:52` emit buffer, 5.5.0) | — |
-| **off-heap accounting / `custom_major_ratio` (M)** | `caml_alloc_custom_mem` → pacer | liq_video_frames_pool (the only bench whose wall+RSS Pareto front moves with M — the #14533 repro) | owl_gc (dim 100, ~80 KB blocks), zarith_pi, test_decompress (custom blocks too small to swing pacer policy). owl_gc_large (dim 800, ~5 MB Bigarrays) is unverified: the old 1500/2400 rungs (18/46 MB) moved the pacer, the 2026-09-29 ladder has not been checked against M |
-| **ephemeron GC machinery** (alloc + per-domain ephe list + `caml_ephe_clean` key scan) | `caml_ephe_create`, `caml_ephe_clean` | alt_ergo_* (all six, the chain rungs build terms too), frama_c_eva_* — via `Weak.Make`. NOT goblint: it has no `Weak.Make` anywhere in `analyzer/src`, its `GWeak` is a lattice, and vendored CIL contains no `Weak` at all (checked 2026-09-21). `Weak.*` is not a separate path: `runtime/weak.c` routes `caml_weak_*` through `caml_ephe_*` (a weak array is an ephemeron with no data field), so these drive ephemeron alloc + key-cleaning on the hot path (the path that regressed on OCaml 5, #11733). | — |
-| **ephemeron *data-field*** (`Ephemeron.K1`-with-data) | `caml_ephe_set_data`/`get_data` + data branch of `caml_ephe_clean` | **coqc_{corelib_stress,tree_*}** — gap CLOSED 2026-09-21. `Compute` parses to `CbvVm` (`vernac/g_vernac.mlg:1145`), so every coq rung runs the bytecode VM, and `kernel/vmsymtable.ml:187,288` looks up each global through `CEphemeron`, which is `Ephemeron.K1.Make` with a value attached (`clib/cEphemeron.ml:67,93`). Partial: it runs at VM-compile time, once per global patched, not inside the reduction loop | merlin_bench `saved_parts.ml:3` (cold, disabled) |
+| **off-heap accounting / `custom_major_ratio` (M)** | `caml_alloc_custom_mem` → pacer | liq_video_frames_pool (the only bench whose wall+RSS Pareto front moves with M — the #14533 repro) | owl_gc (dim 100, ~80 KB blocks), zarith_pi, test_decompress (custom blocks too small to swing pacer policy). owl_gc_large (dim 800, ~5 MB Bigarrays) is unverified: the old 1500/2400 input sizes (18/46 MB) moved the pacer, the 2026-09-29 ladder has not been checked against M |
+| **ephemeron GC machinery** (alloc + per-domain ephe list + `caml_ephe_clean` key scan) | `caml_ephe_create`, `caml_ephe_clean` | alt_ergo_* (all six, the chain input sizes build terms too), frama_c_eva_* — via `Weak.Make`. NOT goblint: it has no `Weak.Make` anywhere in `analyzer/src`, its `GWeak` is a lattice, and vendored CIL contains no `Weak` at all (checked 2026-09-21). `Weak.*` is not a separate path: `runtime/weak.c` routes `caml_weak_*` through `caml_ephe_*` (a weak array is an ephemeron with no data field), so these drive ephemeron alloc + key-cleaning on the hot path (the path that regressed on OCaml 5, #11733). | — |
+| **ephemeron *data-field*** (`Ephemeron.K1`-with-data) | `caml_ephe_set_data`/`get_data` + data branch of `caml_ephe_clean` | **coqc_{corelib_stress,tree_*}** — gap CLOSED 2026-09-21. `Compute` parses to `CbvVm` (`vernac/g_vernac.mlg:1145`), so every coq input size runs the bytecode VM, and `kernel/vmsymtable.ml:187,288` looks up each global through `CEphemeron`, which is `Ephemeron.K1.Make` with a value attached (`clib/cEphemeron.ml:67,93`). Partial: it runs at VM-compile time, once per global patched, not inside the reduction loop | merlin_bench `saved_parts.ml:3` (cold, disabled) |
 | **`Weak.Make` / weak hashsets** | `caml_ephe_*` | frama_c_eva_sqlite{,_small,_default,_large} (CIL AST + EVA state via `State_builder.Hashconsing_tbl_weak`, largest weak workload; the `-eva-precision` ladder scales it 457→695MB RSS / 11k→182k minor GC), alt_ergo_* all six (`hconsing.ml:51`; `Expr`, `Xliteral`, `Hstring`, `Shostak` all construct through it) | — | <!-- goblint removed 2026-09-21: no Weak.Make in analyzer/src, none in vendored CIL -->
-| **`Marshal.{to,from}_*`** | `caml_output_value*` / `caml_input_value*` | four distinct shapes: ocamlc_{self_compile,compile_uucp_*} writes (`.cmi` `cmi_format.ml:87`, `.cmo` `emitcode.ml:32`; uucp is 56 modules × the rung's replica count), jsoo_* reads (`parse_bytecode.ml:2962-2976` `input_value`s the whole DATA, SYMB and CRCS sections back into live values), coqc_* both ways (`lib/system.ml:254-256` for `.vo`, plus loading Corelib), infer_* round-trips every summary (`backend/Payloads.ml:102,111`, `Marshal.to_string ... [Closures]` into a SQLite blob) | liquidsoap-lang (`cache.ml`, the bench calls `Runtime.parse` directly), merlin `persistent_env` (cold), alt-ergo (`satml.ml:2206`, commented out) |
+| **`Marshal.{to,from}_*`** | `caml_output_value*` / `caml_input_value*` | four distinct shapes: ocamlc_{self_compile,compile_uucp_*} writes (`.cmi` `cmi_format.ml:87`, `.cmo` `emitcode.ml:32`; uucp is 56 modules × the input size's replica count), jsoo_* reads (`parse_bytecode.ml:2962-2976` `input_value`s the whole DATA, SYMB and CRCS sections back into live values), coqc_* both ways (`lib/system.ml:254-256` for `.vo`, plus loading Corelib), infer_* round-trips every summary (`backend/Payloads.ml:102,111`, `Marshal.to_string ... [Closures]` into a SQLite blob) | liquidsoap-lang (`cache.ml`, the bench calls `Runtime.parse` directly), merlin `persistent_env` (cold), alt-ergo (`satml.ml:2206`, commented out) |
 | **`Effect.perform` (OCaml 5)** | `caml_perform_*`, deep `try_with` | eio_fiber_stream and eio_conc_{small,default,large} (`suspend.ml:6`, `fiber.ml:11,170`; every blocking `Stream.add`/`take` performs one) | lavyek_kv_*d (disabled), merlin_bench cancellation (disabled) |
 | **`Domain.spawn` / `join`** | `caml_domain_*` | infer (`--multicore`: single-process multi-domain shared-heap analysis, one domain per CPU of the inherited affinity mask — the suite's only non-disabled multi-domain workload, hence its only parallel-GC coverage. Source-audited 2026-09-21: `base/DomainPool.ml:134,98,238` `Domain.spawn`/`join`/`cpu_relax`, a hand-rolled pool over `Concurrent.Queue` (mutex + condvar), not Domainslib; `backend/ondemand.ml:56-90` reads `Domain.DLS` per analysed procedure) | lavyek_kv_{2,4,8}d, merlin_bench when re-enabled |
 | **`Atomic.*`** | inlined CAS in native code, not a runtime symbol | — (**no measurable coverage**; the running-ng tag was dropped 2026-09-21) | eio_* (`waiters.ml:2,21,48`, one `bool Atomic.t` per suspension; `lib_eio_linux/sched.ml:67,100`) and infer_* (`base/Utils.ml:490-497` CAS loop, `base/Stats.ml` counters) do use Atomic, but uncontended and at a rate no profile sees: no `caml_atomic_*` or Atomic symbol appears anywhere in the 5.5.0 profiles. Contended atomics were lavyek's job (disabled). ocaml-re does Atomic only at regex compile time, so devkit_* see it only in init |
@@ -867,12 +867,12 @@ a list of what you can run; this file is where they are documented.
 | **OpenBLAS / GMP / GSL / sqlite3 / zlib C stubs in inner loop** | bulk FFI measured share of cycles, 2026-09-21: owl_gc (OpenBLAS, 97.8% in libopenblasp, measured when OpenBLAS still ran one thread per core; the wrapper now sets `OPENBLAS_NUM_THREADS=1`), zarith_pi (GMP, 66.7% in libgmp), devkit_gzip (zlib, 66.9% in libz), pplacer_* (61.6% in its OWN `linear_c.c` kernel over Bigarrays, NOT BLAS and NOT sqlite3 — the testsuite loads libsqlite3 but never opens a database), irmin_mem_rw_* (digestif BLAKE2B C stubs, 38.1%), cpdf_* (miniz `tdefl_compress`, linked into the exe), alt_ergo_unsat_smt2 (GMP via Q/Z, ~12%), infer_* (sqlite3) | test_decompress is pure-OCaml zlib (FFI-free counterpart); alt_ergo_chain_*, frama_c_eva_*, goblint_* all key integers on Zarith but stay on its OCaml small-int fast path (`z.ml:39-49`), so no GMP call. goblint's apron/GMP fires only for the legacy `goblint` program, where autotune enables the octagon domain — the `goblint_gen_*` ladder never does (checked by running it) |
 | **polymorphic compare / hash** | `compare_val`, `caml_compare`, `caml_string_compare`, `caml_hash` (`runtime/compare.c`, `runtime/hash.c`) | cpdf_* (compare_val 17.2% + caml_hash 3.8% + caml_compare 1.9%), frama_c_eva_* (caml_string_compare 7.8% + caml_hash 2.0%), menhir_* (caml_hash 5.9% + compare_val 2.9%), ocamlformat_rocq_* (compare_val 3.7% + caml_hash 4.4% + caml_hash_mix_string 2.9%), goblint_* (compare_val 2.5-4.8% + caml_hash 1.4%), devkit_network (3.6% + 3.2%), ocamlc_* (caml_string_compare 2.5% + caml_hash 2.3%) — running-ng tag `compare_hash` | reached through Stdlib Map/Set/Hashtbl on non-specialised keys, so most analysers pay some |
 | **C-side allocation into the OCaml heap** | `Alloc_small` / `caml_alloc_shr` / `caml_modify` called from a foreign mutator, with its own GC-entry and poll points | coqc_* — rocq's bytecode VM is a C interpreter building OCaml blocks (`kernel/byterun/rocq_interp.c:36,123` its own Alloc_small with an Enter_gc path, `:811,1215` caml_alloc_shr, `:916,1095` caml_modify, `:616` Caml_check_gc_interrupt in the loop); coqc_tree_small spends 16.8% in caml_shared_try_alloc. cpdf_* in miniature (`camlpdf/flatestubs.c:58,68,113`) — running-ng tag `c_side_allocation` | distinct from bulk FFI, where the C side only touches memory OCaml already owns |
-| **`Gc.compact` / `Gc.full_major` forced** | `caml_compact_heap`, `caml_finish_major_cycle` | — (**verified gap**) | eio `bench/` calls `Gc.full_major` outside the hot path; infer has a compaction path (`base/DomainPool.ml:205-225`) but its multicore threshold defaults to available RAM, so it never fires on our rungs |
+| **`Gc.compact` / `Gc.full_major` forced** | `caml_compact_heap`, `caml_finish_major_cycle` | — (**verified gap**) | eio `bench/` calls `Gc.full_major` outside the hot path; infer has a compaction path (`base/DomainPool.ml:205-225`) but its multicore threshold defaults to available RAM, so it never fires on our input sizes |
 | **`Gc.alarm` callbacks** | alarm register | — (**verified gap**) | — |
 
-### Per-benchmark tag summary (reverse index, hot-path tags only)
+### Per-program feature summary (reverse index, hot-path features only)
 
-| Benchmark | Hot-path tags |
+| Program | Hot-path features |
 |---|---|
 | `coqc_corelib_stress{,_tree_small,_tree_default,_tree_large}` | ephemeron data-field (`CEphemeron` on the VM's global-slot path), C-side allocation (the VM's own `Alloc_small`/`caml_alloc_shr`/`caml_modify`; `caml_shared_try_alloc` 16.8%), marshal (`.vo` both ways) + `Digest.string`, minor-gc, constructor-alloc. NB `Compute` is `vm_compute`, so these run the bytecode VM, not just kernel reduction; `coqc_bin.exe` execve's itself into `rocqworker`; input size = numeral/make_tree depth → ladder of few, long minor GCs under rocq's own 32M-word minor heap (RSS 2.6→10GB, gc% 69→76%, max pause 222→379ms). rocq only sets that GC when OCAMLRUNPARAM is unset, so the harness must not set one for coq |
 | `eio_fiber_stream` | effects, eio-fibers, major-promotion; `Eio.Stream` takes a Mutex per op (`caml_ml_mutex_lock` ~2.3% + pthread_mutex ~7% on eio_conc), and Eio_main creates an io_uring that then stays idle |
@@ -903,10 +903,10 @@ a list of what you can run; this file is where they are documented.
 | `frama_c_eva_{t,sqlite,sqlite_small,sqlite_default,sqlite_large}` | weak-refs / ephemeron-backed hash-consing (`State_builder.Hashconsing_tbl` is the weak variant unless `-deterministic`; `Stdlib.Weak.find_aux` 1.8% of cycles), polymorphic compare/hash (caml_string_compare 7.8%), forks the C preprocessor inside the measured region, hashtbl, recursive-variants (CIL AST), minor-gc, max-rss (sqlite, #11733). input-size ladder = `-eva-precision` (2nd wrapper arg) on sqlite; slevel inert; t is a fixed fast standalone |
 | `goblint` | high allocation / minor-gc churn (~1.3GB for a 5.6KB input), polymorphic compare/hash, apron relational domains (C/GMP FFI — autotune enables the octagon domain for THIS program only, not for the gen_* ladder), forks the C preprocessor inside the measured region, recursive-variants (CIL AST), allocated-bytes (#13733) |
 | `goblint_gen_{small,default,large}` | input size = analysed-program size (synthetic Btor2C bit-vector state machine, N=100/165/240 state vars; goblint.build.sh generates the .c). Pure allocation-churn ladder (#13733 signature): allocated_words 3.8→39.5G (10×), minor GC 15k→151k, gc% 22→34%; live set grows too (top_heap 5.9→19.5M, major 41→97) but RSS modest 77→186MB. octagon O(N²) in the generator, but autotune does NOT enable the apron octagon domain here (verified by running it). Polymorphic compare/hash (compare_val 2.5%) and a forked cpp. Read by allocated_words. On-heap counterpoint to pplacer's off-heap footprint |
-| `menhir_{sysver,ocamly,sysver_canonical,sql_parser}` | hashtbl, format, lazy, minor-gc; input-size ladder (automaton scale) = small sysver--table / default ocaml--canonical / large sysver--canonical--table, monotone by wall 7.8→13→87s AND RSS 0.72→2.76→4.0GB. sql_parser (LALR 1.2s) = fast extra, not a rung. Single-run (menhir has no loopable main) |
+| `menhir_{sysver,ocamly,sysver_canonical,sql_parser}` | hashtbl, format, lazy, minor-gc; input-size ladder (automaton scale) = small sysver--table / default ocaml--canonical / large sysver--canonical--table, monotone by wall 7.8→13→87s AND RSS 0.72→2.76→4.0GB. sql_parser (LALR 1.2s) = fast extra, not an input size. Single-run (menhir has no loopable main) |
 | `ocamlc_self_compile` | hashtbl, marshal (`.cmi`+`.cmo` writeout), bigarray (emit buffer), polymorphic compare/hash (caml_string_compare 2.5% + caml_hash 2.3%), `caml_lex_engine` 2.0%, `Digest.BLAKE128` per cmi (MD5 pre-5.5), minor-gc |
 | `ocamlc_compile_uucp{,_small,_default,_large}` | Compiler tool's size ladder = compiling N replicas of uucp (prefix-renamed Uucp→UucpK). uucp's COLLECTED heap → RSS flat ~87-115MB while major-GC scales (N=3/8/25 → major 376/771/1581, promo 0.14/0.40/1.36G w, 6/17/58s). gc% ~17% flat, pauses ~2-4ms. Major-GC-throughput ladder (vs self_compile's monotonic-heap memory-bound). build.sh stages a renamed ocamlc (`..._bin`) for olly attach (like self_compile) |
-| `jsoo{,_small,_default,_large}` | hashtbl, lazy, marshal — NOT cold: `read_data`/`read_symb`/`read_crcs` (`parse_bytecode.ml:2962-2976`) `input_value` whole bytecode sections back into live values, scaling with the rung; input size = input bytecode size (rung arg → generated per-runtime .byte from real JSOO sources × R replicas) → whole-program-IR footprint ladder (RSS 0.5→7.8GB), constant ~33% gc% + 129ms max pause @ large |
+| `jsoo{,_small,_default,_large}` | hashtbl, lazy, marshal — NOT cold: `read_data`/`read_symb`/`read_crcs` (`parse_bytecode.ml:2962-2976`) `input_value` whole bytecode sections back into live values, scaling with the input size; input size = input bytecode size (input size arg → generated per-runtime .byte from real JSOO sources × R replicas) → whole-program-IR footprint ladder (RSS 0.5→7.8GB), constant ~33% gc% + 129ms max pause @ large |
 | `infer_{small,default,large}` | multi-domain shared-heap GC (`--multicore`, `INFER_JOBS` domains), minor-gc + major-promotion (allocation-heavy abstract interpretation), hashtbl (hashconsed type env), marshal (`Marshal.to_string ... [Closures]` per summary into a SQLite blob, `backend/Payloads.ml:102,111`), custom blocks (sqlite3 handles), Domain.DLS per procedure, mutex+condvar queues, CPU pinning we patch in; input-size ladder = roots-subset size (72/215/542 classes → warm ~9/16/44s at -j12), flat capture footprint. Source-audited 2026-09-21 against the pinned tree (`ngorogiannis/infer@inferbench-v1.1`) |
 
 ## Coverage gaps — verified
@@ -920,13 +920,13 @@ Each was checked by `grep -rn` against the actual vendored source.
   `Domain.DLS` per procedure — a hand-rolled pool, NOT Domainslib), which makes it the
   suite's only exercise of the parallel GC. But infer is network-vendored by
   `scripts/vendor-infer.sh` and needs a Java corpus, so if it fails to build the suite
-  has zero multi-domain coverage. A small always-available multi-domain rung would be
+  has zero multi-domain coverage. A small always-available multi-domain program would be
   cheap insurance. Per-domain CPU pinning is no longer a gap (we patch it into infer's
-  DomainPool), though it is a harness property, not a runtime feature.
+  DomainPool), though it is a harness property, not a feature.
 - **Real io_uring syscall traffic** — still a gap, now measured rather than assumed.
   `Eio_main.run` does pick the eio_linux backend, so eio_* create a ring, but
   `strace` of eio_conc_small shows exactly 2 `io_uring_enter` for the whole run: the
-  workload is in-memory, so the ring is set up and then idle. An eio rung doing real
+  workload is in-memory, so the ring is set up and then idle. An eio program doing real
   file or socket I/O would close it.
 - **Contended atomics** — uncovered. eio_* and infer_* both use `Atomic`, but
   uncontended and at a rate that reaches no profile (native atomics are inlined, and no
@@ -934,7 +934,7 @@ Each was checked by `grep -rn` against the actual vendored source.
   the live runtime work here — memory-model fences, arm64 LSE codegen,
   `Atomic.make_contended` padding — only shows up under contention. Was lavyek's job.
 - **Ephemeron data-field semantics** — CLOSED 2026-09-21 by coq, partially. `Compute`
-  is `vm_compute`, so every coq rung runs the bytecode VM, whose symbol table looks up
+  is `vm_compute`, so every coq input size runs the bytecode VM, whose symbol table looks up
   each global through `CEphemeron` = `Ephemeron.K1.Make` with a value attached. It runs
   at VM-compile time, once per global patched, not in the reduction loop, so a workload
   that churns ephemeron tables (re-typechecking, incremental elaboration) is still worth
@@ -1152,7 +1152,7 @@ git commit -m "Update vendored dependencies"
    (see §ppx expansion).
 5. Add every program to `benchmarks/manifest.yml` **in the same commit** — CI fails
    if a build script has no program entry (or vice versa). For a input-size ladder, list
-   only the `_small` rung. A tool that ships disabled goes under `disabled:` with a
+   only the `_small` input size. A tool that ships disabled goes under `disabled:` with a
    reason instead.
 6. Register it in your orchestrator config (running-ng's experiment YAML), with the
    same `args` string as the manifest.
@@ -1175,7 +1175,7 @@ first entry here is the prioritised plan for closing those gaps.
 A source-grounded audit of every benchmark against the runtime mechanisms it exercises
 turned up ten mechanisms no benchmark exercises hot (see "Coverage gaps" above).
 
-Re-audited 2026-09-21 with a perf profile and an strace of every small rung. Two gaps
+Re-audited 2026-09-21 with a perf profile and an strace of every tool at its small input size. Two gaps
 closed since filing: the **ephemeron data-field** (coq's `Compute` is `vm_compute`, and
 the VM's symbol table is an `Ephemeron.K1`-with-data table) and **per-domain CPU
 pinning** (patched into infer's DomainPool). `io_uring` stays a gap but is now measured
@@ -1189,7 +1189,7 @@ tag named code nothing in the tree calls). The remaining gaps and candidate clos
   not rate. Small dedicated benchmark, ~100-200 lines.
 - Contended atomics under N domains: the part of the atomics story runtime work touches
   (fences, arm64 LSE, `make_contended`). Sandmark-style CAS contention driver, ~100 lines.
-- An always-available multi-domain rung, so parallel-GC coverage does not rest solely on
+- An always-available multi-domain program, so parallel-GC coverage does not rest solely on
   infer, which is network-vendored and needs a Java corpus.
 - `Gc.finalise` at a measurable rate: only pplacer_testsuite registers any today.
 - kcas / lock-free MCAS: standalone benchmark wrapping `Kcas_data.Hashtbl`/`Queue` under
@@ -1209,12 +1209,12 @@ tag named code nothing in the tree calls). The remaining gaps and candidate clos
   periodic cancellation pokes.
 - Direct user `Effect.Deep.try_with` outside Eio: Sandmark `effects` microbench (~80 lines).
 
-- Real io_uring traffic: an eio rung doing file or socket I/O rather than in-memory
+- Real io_uring traffic: an eio program doing file or socket I/O rather than in-memory
   streams (lavyek's WAL writes used to do this).
 
 Suggested order, cheapest signal first: `Gc.alarm` synthetic → `Gc.compact` variant →
-Sandmark `nbody` → an always-available multi-domain rung → contended-atomics driver →
-eio file-I/O rung → kcas synthetic. Status: not started, except that the tag block in
+Sandmark `nbody` → an always-available multi-domain program → contended-atomics driver →
+eio file-I/O program → kcas synthetic. Status: not started, except that the tag block in
 running-ng now records each of these as a `gap:` note where a tag exists for it.
 
 ### Investigate `ocamlc_self_compile` allocation regression on d8b — filed 2026-05-06

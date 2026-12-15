@@ -18,13 +18,13 @@ merged object map live at once, so the major heap grows ~linearly with N
 lifts wall into the standard bands. Measured on OCaml 5.5.0, Ryzen 9 9950X
 (`fingerprint.sh` `v=0x400`; olly gc%/pause from `perf_grp1|re-25|md-2`):
 
-| rung | copies | wall | RSS | gc% | top_heap | max pause |
+| input size | copies | wall | RSS | gc% | top_heap | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 8 | 7.4s | 0.88 GB | 31.4% | 110M w | 12 ms |
 | `_default` | 24 | 18.2s | 1.77 GB | 25.5% | 225M w | 34 ms |
 | `_large` | 64 | 57.4s | 3.04 GB | 16.2% | 405M w | 44 ms |
 
-Each rung reaches a strictly bigger live-heap regime (`top_heap` 110 → 405M words,
+Each input size reaches a strictly bigger live-heap regime (`top_heap` 110 → 405M words,
 major cycles 38 → 56, tail pauses growing). gc% **falls** as the document grows
 (31 → 16%): a bigger merged PDF spends proportionally more time in flate C
 recompression (off-heap CPU that isn't GC), so this is a moderate-GC,
@@ -46,7 +46,7 @@ operations on the reference PDF, each writing to `/dev/null`:
 `PDFReference16.pdf_toobig` is malformed, and the ladder merges N copies of it, so
 every name/number tree key collides. CamlPDF's `pdftree.ml` logged one line per
 duplicate through `Pdfe.default` (`prerr_string` + `flush stderr`), which on the
-`_large` rung is ~13M flushed writes per invocation — ~830 MB of benchmark log per
+`_large` input size is ~13M flushed writes per invocation — ~830 MB of benchmark log per
 config, and stderr I/O inside the measured region. Vendored-source patch 23 removes
 the log call (the dedup behaviour is unchanged), so the ladder measures PDF work
 rather than logging.

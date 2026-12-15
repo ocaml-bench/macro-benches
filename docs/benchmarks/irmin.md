@@ -15,7 +15,7 @@ whole node on every insert, so the write phase is **O(n_keys²)** in
 persistent-hash-tree / `Hashtbl` churn. Measured on OCaml 5.5.0, Ryzen 9 9950X
 (`fingerprint.sh` `v=0x400`; olly gc%/pause from `perf_grp1|re-25|md-2`):
 
-| rung | n_keys | wall | RSS | gc% | major GC | max pause |
+| input size | n_keys | wall | RSS | gc% | major GC | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 6000 | 5.4s | 31 MB | 20% | 293 | 0.49 ms |
 | `_default` | 10000 | 15.7s | 44 MB | 25% | 674 | 0.79 ms |

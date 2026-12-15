@@ -17,13 +17,13 @@ richer domains, and higher plevel/ilevel, growing the AST/state that gets
 hash-consed. Measured on OCaml 5.5.0, Ryzen 9 9950X (`fingerprint.sh` `v=0x400`;
 olly gc%/pause from `perf_grp1|re-25|md-2`):
 
-| rung | prec | wall | RSS | minor GC | gc% | max pause |
+| input size | prec | wall | RSS | minor GC | gc% | max pause |
 | --- | --- | --- | --- | --- | --- | --- |
 | `_small` | 0 | 7.3s | 457 MB | 11k | 12.9% | 3.1 ms |
 | `_default` | 2 | 17.8s | 641 MB | 31k | 10.9% | 8.9 ms |
 | `_large` | 3 | 124s | 695 MB | 182k | 2.9% | 11.5 ms |
 
-Each rung reaches a GC regime the one below did not — the exact ocaml#11733 one,
+Each input size reaches a GC regime the one below did not — the exact ocaml#11733 one,
 weak/ephemeron hash-consing of the CIL AST + EVA state — with `_large` maximally
 exercising the ephemeron key-scan (182k minor collections). Read by minor-GC churn,
 not RSS (which saturates ~700 MB). gc% **falls** with size while tail pauses grow:
@@ -31,7 +31,7 @@ not RSS (which saturates ~700 MB). gc% **falls** with size while tail pauses gro
 (ocaml#14796 territory). `_large` (precision 3) is a deliberate widening-thrash
 outlier: its `-eva-auto-loop-unroll 64` lands just below a sqlite loop bound, so EVA
 fails to unroll (124s, 48 G allocated); precision 4-9 collapse back to ~8s. No
-`huge` (>5 min) rung is reachable via any EVA knob (precision saturates, slevel is
+`huge` (>5 min) input size is reachable via any EVA knob (precision saturates, slevel is
 inert); a true one needs a bigger C amalgamation, deferred rather than faked.
 
 ## Legacy
@@ -42,7 +42,7 @@ EVA analyses; the ladder scales the sqlite one by `-eva-precision`:
 - `frama_c_eva_t` — analyses the zlib source `t.c` (~17.5k lines) at
   `-eva-slevel 100`; small and fast (~0.4s), too small for EVA to accumulate state.
 - `frama_c_eva_sqlite` — the fixed precision-0 sqlite analysis (== the `_small`
-  rung); the ocaml#11733 anchor.
+  input size); the ocaml#11733 anchor.
 
 ## Notes
 

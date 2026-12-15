@@ -13,10 +13,10 @@ self-compile's large monotonic heap. That is what lets it carry the compiler's s
 Input size = the **number of uucp replicas** compiled: `ocamlc-compile-uucp.build.sh`
 prefix-renames the module set (`Uucp` → `UucpK`) so N copies coexist in one `ocamlc`
 invocation. Because the heap is collected, compiling more of it scales the **major-GC
-work** (cycles + promotion) at a nearly flat RSS — the cheapest large rung in the suite.
+work** (cycles + promotion) at a nearly flat RSS — the cheapest large input size in the suite.
 Measured on OCaml 5.5.0, Ryzen 9 9950X (olly, `perf_grp1|re-25|md-2`):
 
-| rung | replicas | wall | RSS | gc% | major GC | promoted | max pause |
+| input size | replicas | wall | RSS | gc% | major GC | promoted | max pause |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | small | 3 | 6.0s | 86 MB | 17.1% | 376 | 0.14 G w | 2.3 ms |
 | default | 8 | 16.8s | 90 MB | 17.4% | 770 | 0.40 G w | 2.6 ms |
