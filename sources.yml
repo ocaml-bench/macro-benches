@@ -96,12 +96,21 @@ js_of_ocaml:
     Note ocamlc-self-compile also takes its workload from this tree
     (benchmarks/sources/ml), so bumping this changes two benchmarks.
 
+# TODO: add commit hashes once PR#2170 is merged for merlin
+# and PR #83 is merged for merl-an
 merlin:
   repo: "https://github.com/ocaml/merlin.git"
-  branch: "merlin-domains"
-  commit: "7f033f9352531e0179f5d3a1f0000bb1be740844"
-  date: "2025-10-03"
-  notes: "PR #1890 domains branch; benchmark is DISABLED (upstream race, see benchmarks/merlin/UPSTREAM_BUG.md). Vendored but not built."
+  branch: "running-ng"
+  commit: ""
+  date: "2026-11-30"
+  notes: "PR #2170: adds `ocamlmerlin server batch <file>` to execute a batch of commands in one server process."
+
+merl-an:
+  repo: "https://github.com/tarides/merl-an.git"
+  branch: "running-ng"
+  commit: ""
+  date: "2026-11-26"
+  notes: "PR #83: adds `merl-an commands` backend to dump plain-text Merlin commands with absolute paths."
 
 pplacer:
   repo: "https://github.com/matsen/pplacer.git"

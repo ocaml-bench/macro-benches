@@ -80,6 +80,7 @@ echo ""
 
 echo "[2.1/9] Vendoring merlin (pinned)..."
 clone_pinned merlin duniverse/merlin
+clone_pinned merl-an duniverse/merl-an
 # The merlin-domains branch only enumerates OCaml versions up to 5.3, so 5.4+
 # fail to compile; extend the variant.
 if [ -f duniverse/merlin/src/config/gen_config.ml ] && \
